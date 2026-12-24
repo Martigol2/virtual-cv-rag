@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { embedTexts } from "./nvidia";
+import { embedTexts } from "./cohere";
 
 type Chunk = { text: string; embedding: number[]; lang?: "en" | "es"; pinned?: boolean };
 type Index = { model: string; chunks: Chunk[] };
@@ -15,7 +15,7 @@ function loadIndex(): Index {
     raw = readFileSync(file, "utf-8");
   } catch {
     throw new Error(
-      "src/data/index.json not found. Run `npm run build:index` after setting NVIDIA_API_KEY and NVIDIA_EMBED_MODEL."
+      "src/data/index.json not found. Run `npm run build:index` after setting COHERE_API_KEY."
     );
   }
   cachedIndex = JSON.parse(raw) as Index;

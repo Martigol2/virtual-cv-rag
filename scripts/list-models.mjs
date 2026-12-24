@@ -1,5 +1,6 @@
-// Lists the models available to your NVIDIA API key, so you can pick a chat
-// model and an embedding model to put in .env.local.
+// Lists the chat models available to your NVIDIA API key, so you can pick one to put
+// in .env.local as NVIDIA_CHAT_MODEL. Embeddings run on Cohere (see .env.local.example),
+// not NVIDIA, so embedding candidates here are only useful if you ever move back.
 // Usage: npm run list-models
 
 import { config } from "dotenv";
@@ -30,6 +31,6 @@ const other = ids.filter((id) => !nemotron.includes(id) && !embed.includes(id));
 console.log(`\nFound ${ids.length} models available to your key.\n`);
 console.log("Nemotron (chat) candidates for NVIDIA_CHAT_MODEL:");
 nemotron.forEach((id) => console.log(`  ${id}`));
-console.log("\nEmbedding candidates for NVIDIA_EMBED_MODEL:");
+console.log("\nNVIDIA embedding models (not used — this app embeds via Cohere, see .env.local.example):");
 embed.forEach((id) => console.log(`  ${id}`));
 console.log(`\n(${other.length} other models also available — see build.nvidia.com for the full catalog.)`);

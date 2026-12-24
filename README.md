@@ -3,9 +3,10 @@
 A small retrieval-augmented chatbot that answers questions about Felipe's experience,
 skills, and background, grounded only in `src/data/knowledge.md` (English) and
 `src/data/knowledge_es.md` (Spanish). Built with Next.js, deployed on Vercel, powered by
-NVIDIA's free hosted API (Nemotron for chat, an NVIDIA embedding model for retrieval).
-Bilingual: a toggle in the UI switches the whole experience — greeting, suggestions, and
-the model's answers — between English and Spanish.
+NVIDIA's free hosted API (Nemotron) for chat and Cohere's free-tier API
+(`embed-multilingual-v3.0`) for retrieval embeddings. Bilingual: a toggle in the UI
+switches the whole experience — greeting, suggestions, and the model's answers — between
+English and Spanish.
 
 ## How it works
 
@@ -13,13 +14,13 @@ the model's answers — between English and Spanish.
    [`src/data/knowledge_es.md`](src/data/knowledge_es.md) hold the source of truth about
    Felipe in each language, both organized by `## heading`.
 2. `npm run build:index` chunks both files (one chunk per role/entry, under `###`
-   sub-headings), tags each chunk with its language, embeds everything with the NVIDIA
-   embeddings API, and writes `src/data/index.json` (committed to the repo — it's just
-   text + vectors, no secrets).
+   sub-headings), tags each chunk with its language, embeds everything with the Cohere
+   embeddings API ([`src/lib/cohere.ts`](src/lib/cohere.ts)), and writes
+   `src/data/index.json` (committed to the repo — it's just text + vectors, no secrets).
 3. At request time, [`src/app/api/chat/route.ts`](src/app/api/chat/route.ts) embeds the
-   visitor's question, retrieves the closest same-language chunks via cosine similarity
-   ([`src/lib/retrieve.ts`](src/lib/retrieve.ts)), and asks the Nemotron chat model to
-   answer in the UI's selected language using only that context.
+   visitor's question via Cohere, retrieves the closest same-language chunks via cosine
+   similarity ([`src/lib/retrieve.ts`](src/lib/retrieve.ts)), and asks the NVIDIA Nemotron
+   chat model to answer in the UI's selected language using only that context.
 4. [`src/app/page.tsx`](src/app/page.tsx) is the chat UI, with an EN/ES toggle.
 
 No vector database — the knowledge base is small enough that an in-memory similarity search
@@ -34,12 +35,14 @@ cp .env.local.example .env.local
 
 1. Get a free API key at [build.nvidia.com](https://build.nvidia.com) and put it in
    `.env.local` as `NVIDIA_API_KEY`.
-2. Run `npm run list-models` to see which chat and embedding models are currently live on
-   your key, and set `NVIDIA_CHAT_MODEL` / `NVIDIA_EMBED_MODEL` in `.env.local` accordingly.
-   (Model availability on NVIDIA's free tier changes over time — don't trust hardcoded
-   model names from elsewhere; this script always reflects what your key can use today.)
-3. Build the vector index: `npm run build:index`
-4. Run the app: `npm run dev`, then open http://localhost:3000
+2. Run `npm run list-models` to see which chat models are currently live on your key, and
+   set `NVIDIA_CHAT_MODEL` in `.env.local` accordingly. (Model availability on NVIDIA's
+   free tier changes over time — don't trust hardcoded model names from elsewhere; this
+   script always reflects what your key can use today.)
+3. Get a free trial key at [dashboard.cohere.com/api-keys](https://dashboard.cohere.com/api-keys)
+   (no credit card, doesn't expire) and put it in `.env.local` as `COHERE_API_KEY`.
+4. Build the vector index: `npm run build:index`
+5. Run the app: `npm run dev`, then open http://localhost:3000
 
 ## Updating Felipe's info
 
@@ -53,7 +56,8 @@ markdown files, so forgetting this step means the chatbot answers from stale dat
 1. Push this repo to GitHub.
 2. In Vercel, "Add New Project" → import the repo. Framework preset auto-detects Next.js.
 3. Under Project Settings → Environment Variables, add `NVIDIA_API_KEY`,
-   `NVIDIA_CHAT_MODEL`, and `NVIDIA_EMBED_MODEL` (same values as your local `.env.local`).
+   `NVIDIA_CHAT_MODEL`, `COHERE_API_KEY`, and `COHERE_EMBED_MODEL` (same values as your
+   local `.env.local`).
 4. Deploy. `src/data/index.json` ships with the repo, so no build-time indexing step is
    needed on Vercel — just remember to rebuild it locally and commit whenever you edit
    `knowledge.md`.

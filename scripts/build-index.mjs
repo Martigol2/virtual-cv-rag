@@ -1,4 +1,4 @@
-// Chunks the EN/ES knowledge files by heading, embeds each chunk with the NVIDIA
+// Chunks the EN/ES knowledge files by heading, embeds each chunk with the Cohere
 // embeddings API, and writes src/data/index.json for the chat API to search.
 // Usage: npm run build:index
 
@@ -6,14 +6,10 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { config } from "dotenv";
 config({ path: ".env.local" });
 
-const apiKey = process.env.NVIDIA_API_KEY;
-const embedModel = process.env.NVIDIA_EMBED_MODEL;
+const apiKey = process.env.COHERE_API_KEY;
+const embedModel = process.env.COHERE_EMBED_MODEL || "embed-multilingual-v3.0";
 if (!apiKey) {
-  console.error("Set NVIDIA_API_KEY in .env.local first.");
-  process.exit(1);
-}
-if (!embedModel) {
-  console.error("Set NVIDIA_EMBED_MODEL in .env.local first (run `npm run list-models`).");
+  console.error("Set COHERE_API_KEY in .env.local first (free trial key: dashboard.cohere.com/api-keys).");
   process.exit(1);
 }
 
@@ -72,27 +68,34 @@ for (const { file, lang } of SOURCES) {
 
 console.log(`Embedding ${allChunks.length} chunks (EN + ES) with ${embedModel}...`);
 
-const res = await fetch("https://integrate.api.nvidia.com/v1/embeddings", {
-  method: "POST",
-  headers: {
-    Authorization: `Bearer ${apiKey}`,
-    "Content-Type": "application/json",
-  },
-  body: JSON.stringify({
-    model: embedModel,
-    input: allChunks.map((c) => c.text),
-    input_type: "passage",
-    encoding_format: "float",
-  }),
-});
+// Cohere caps embed requests at 96 texts per call — batch to stay under that.
+const BATCH_SIZE = 90;
+const embeddings = [];
+for (let i = 0; i < allChunks.length; i += BATCH_SIZE) {
+  const batch = allChunks.slice(i, i + BATCH_SIZE);
+  const res = await fetch("https://api.cohere.com/v1/embed", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model: embedModel,
+      texts: batch.map((c) => c.text),
+      input_type: "search_document",
+    }),
+  });
 
-if (!res.ok) {
-  console.error(`Embeddings request failed (${res.status}): ${await res.text()}`);
-  process.exit(1);
+  if (!res.ok) {
+    console.error(`Embeddings request failed (${res.status}): ${await res.text()}`);
+    process.exit(1);
+  }
+
+  const { embeddings: batchEmbeddings } = await res.json();
+  embeddings.push(...batchEmbeddings);
 }
 
-const { data } = await res.json();
-const indexed = allChunks.map((c, i) => ({ ...c, embedding: data[i].embedding }));
+const indexed = allChunks.map((c, i) => ({ ...c, embedding: embeddings[i] }));
 
 writeFileSync(
   new URL("../src/data/index.json", import.meta.url),
